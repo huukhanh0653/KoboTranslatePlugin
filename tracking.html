@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tiến độ Kobo Translate</title>
+  <style>
+    body { max-width: 58rem; margin: 3rem auto; padding: 0 1rem; font: 1rem/1.55 system-ui, sans-serif; color: #1c232b; }
+    h1, h2 { line-height: 1.2; }
+    progress { display: block; width: 100%; height: 1.3rem; accent-color: #185d50; }
+    section { margin: 2rem 0; }
+    th, td { padding: .6rem; text-align: left; vertical-align: top; border-bottom: 1px solid #cdd5da; }
+    table { border-collapse: collapse; width: 100%; }
+    code { overflow-wrap: anywhere; }
+    @media (prefers-color-scheme: dark) {
+      body { color: #e4eaee; background: #161b20; }
+      progress { accent-color: #7dd6c1; }
+      th, td { border-color: #52707b; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Kobo Translate</h1>
+    <p>Dịch đoạn bôi đen trong trình đọc Nickel của Kobo Libra Colour bằng Google Cloud Translation và hiển thị qua FBInk.</p>
+    <label for="verification">Tiến độ xác minh bản đầu · 3/4</label>
+    <progress id="verification" value="3" max="4">3/4</progress>
+  </header>
+  <main>
+    <section>
+      <h2>Sprint hiện tại</h2>
+      <p>Bản C++ và gói ARM đã hoàn thành. Đang chờ xác minh trên Kobo Libra Colour thật.</p>
+    </section>
+    <section>
+      <h2>Đã hoàn thành</h2>
+      <table>
+        <thead><tr><th>Ngày</th><th>Công việc</th><th>Tệp</th><th>Commit</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><time datetime="2026-12-09">09/12/2026</time></td>
+            <td>Nối NickelMenu, Google Translation và popup FBInk. Kiểm tra trên macOS và ARM qua QEMU, xem trước bố cục tiếng Việt và nhận phản hồi HTTPS từ Google bằng key thử không hợp lệ.</td>
+            <td><code>main.cpp</code>, <code>src/</code>, <code>deploy/</code>, <code>tests/</code>, <code>Dockerfile</code>, <code>Makefile</code>, <code>README.md</code>, <code>tracking.html</code></td>
+            <td><code>feat(nickel): translate selected text in an FBInk popup</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+    <section>
+      <h2>Còn lại</h2>
+      <ul>
+        <li>Dịch bằng API key thật từ một đoạn bôi đen trong Nickel.</li>
+        <li>Kiểm tra cuộn, khóa chạm và phím lật trang, đóng popup và trả lại trang ở cả hai hướng màn hình.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Giới hạn đã biết</h2>
+      <ul>
+        <li>Font theo sách dựa trên lần đọc gần nhất trong SQLite. Font do CSS của ebook và thay đổi chưa lưu có thể khác.</li>
+        <li>Popup dùng framebuffer chia sẻ và dựng glyph qua FreeType. Chữ phức hợp và bố cục phải sang trái chưa được hỗ trợ.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

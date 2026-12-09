@@ -1,0 +1,2 @@
+# Pass Nickel's selection as a single shell-escaped argument. The key comes from the launcher environment.
+menu_item :selection :Dịch văn bản :cmd_spawn :quiet:exec /mnt/onboard/.adds/kobo-translate/run -- '{1|x|$}'

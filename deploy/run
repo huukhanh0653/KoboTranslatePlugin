@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+directory=/mnt/onboard/.adds/kobo-translate
+if [ -z "${KOBO_TRANSLATE_GOOGLE_API_KEY:-}" ] && [ -r /etc/kobo-translate.key ]; then
+    IFS= read -r KOBO_TRANSLATE_GOOGLE_API_KEY < /etc/kobo-translate.key || :
+    export KOBO_TRANSLATE_GOOGLE_API_KEY
+fi
+exec "$directory/kobo-translate" --config "$directory/config.json" "$@" 2>>"$directory/error.log"

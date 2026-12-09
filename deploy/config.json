@@ -1,0 +1,40 @@
+{
+  "google": {
+    "source_language": "auto",
+    "target_language": "vi",
+    "certificate_file": "/mnt/onboard/.adds/kobo-translate/ca-certificates.crt",
+    "timeout_seconds": 15,
+    "maximum_input_bytes": 20000
+  },
+  "reader": {
+    "preferences_file": "/mnt/onboard/.kobo/Kobo/Kobo eReader.conf",
+    "database_file": "/mnt/onboard/.kobo/KoboReader.sqlite",
+    "font_directories": [
+      "/mnt/onboard/fonts",
+      "/usr/local/Trolltech/QtEmbedded-4.6.2-arm/lib/fonts",
+      "/usr/local/Kobo/fonts"
+    ],
+    "fallback_font_file": "/mnt/onboard/.adds/kobo-translate/DejaVuSans.ttf",
+    "fallback_font_pixels": 34,
+    "minimum_font_pixels": 20,
+    "maximum_font_pixels": 80,
+    "nickel_size_multiplier": 1.0
+  },
+  "popup": {
+    "reference_dpi": 300,
+    "minimum_width_percent": 45,
+    "maximum_width_percent": 90,
+    "maximum_height_percent": 74,
+    "padding": 24,
+    "border": 3,
+    "section_gap": 16,
+    "scrollbar_width": 20,
+    "minimum_thumb_height": 44,
+    "swipe_threshold": 22
+  },
+  "input": {
+    "device_directory": "/dev/input",
+    "touch_device": "",
+    "reader_keys": [104, 109, 105, 106, 193, 194, 413, 412, 402, 403]
+  }
+}

@@ -1,0 +1,10 @@
+*
+!Dockerfile
+!Makefile
+!main.cpp
+!src
+!src/**
+!deploy
+!deploy/**
+!tests
+!tests/**
