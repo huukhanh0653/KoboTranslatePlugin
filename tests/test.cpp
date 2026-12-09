@@ -47,6 +47,26 @@ void checkTranslation() {
         rejected = true;
     }
     assert(rejected);
+
+    const auto errorMessage = [](long status, std::string_view response) -> std::string {
+        try {
+            GoogleTranslator::decodeResponse(response, status);
+        } catch (const std::runtime_error& error) {
+            return error.what();
+        }
+        throw std::runtime_error("An HTTP error was parsed as a translation");
+    };
+    assert(errorMessage(403, R"({"error":{"errors":[{"reason":"dailyLimitExceeded"}]}})") ==
+           "Daily Google Translate quota reached. It resets at midnight Pacific Time.");
+    assert(errorMessage(403, R"({"error":{"message":"Daily Limit Exceeded"}})") ==
+           "Daily Google Translate quota reached. It resets at midnight Pacific Time.");
+    assert(errorMessage(403, R"({"error":{"message":"User Rate Limit Exceeded"}})") ==
+           "Google Translate rate limit reached. Try again in a minute.");
+    assert(errorMessage(403, R"({"error":{"errors":[{"reason":"quotaExceeded"}]}})") ==
+           "Google Translate quota exceeded.");
+    assert(errorMessage(403, R"({"error":{"status":"PERMISSION_DENIED"}})") ==
+           "Google rejected the API key or project access.");
+    assert(errorMessage(429, "") == "Google Translate quota exceeded.");
 }
 
 void checkReaderSettings(Settings::Reader settings) {

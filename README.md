@@ -14,7 +14,7 @@ Docker build chương trình ARMv7 hard-float, chạy các kiểm tra bằng QEM
 
 1. Chép thư mục `dist/kobo-translate` vào `.adds/` trên bộ nhớ Kobo. Nếu đã cài bản trước, giữ bản `config.json` đang dùng và áp dụng các trường mới từ file mẫu.
 2. Chép `dist/nickelmenu` thành `.adds/nm/kobo-translate`. NickelMenu sẽ thêm mục **Dịch văn bản** vào menu chọn đoạn.
-3. Bật [Cloud Translation Basic](https://docs.cloud.google.com/translate/docs/basic/setup-basic) trên dự án Google Cloud có billing và tạo API key giới hạn cho Cloud Translation API. Google áp dụng khoản tín dụng hằng tháng tương đương 500.000 ký tự dịch NMT đầu tiên. Mức sử dụng vượt khoản tín dụng có thể tính phí. [Bảng giá Google Cloud](https://cloud.google.com/translate/pricing)
+3. Bật Cloud Translation Basic trên dự án Google Cloud có billing và tạo API key giới hạn cho Cloud Translation API. Đặt quota ở mục **Dùng trong hạn mức miễn phí** trước khi dịch trên Kobo. [Thiết lập Cloud Translation](https://docs.cloud.google.com/translate/docs/setup)
 4. Cấu hình launcher để biến môi trường `KOBO_TRANSLATE_GOOGLE_API_KEY` có giá trị khi NickelMenu chạy. Launcher đi kèm có thể đọc key từ `/etc/kobo-translate.key` trên phân vùng hệ thống thông qua phiên shell quản trị sẵn có. Đặt quyền `0600` và lưu đúng một dòng. Để nhập key mà không đưa nó vào lịch sử lệnh, chạy khối sau trong shell trên Kobo, dán key rồi nhấn Enter.
 
    ```sh
@@ -31,6 +31,12 @@ Docker build chương trình ARMv7 hard-float, chạy các kiểm tra bằng QEM
 5. Bật Wi-Fi, mở một EPUB/KEPUB trong Nickel, bôi đen đoạn văn và chọn **Dịch văn bản**. Thử một câu ngắn, một đoạn có dấu tiếng Việt và một đoạn đủ dài để hiện thanh cuộn. Nếu launcher không mở popup, xem `.adds/kobo-translate/error.log` từ bộ nhớ Kobo.
 
 Chương trình gửi đoạn đang chọn đến Google qua HTTPS. Mã nguồn và file cấu hình mẫu không chứa API key. Để ngừng dùng bản dịch, di chuyển mục NickelMenu ra khỏi `.adds/nm/`, sau đó có thể gỡ thư mục chương trình và file key.
+
+## Dùng trong hạn mức miễn phí
+
+Google áp dụng khoản tín dụng hằng tháng tương đương 500.000 ký tự dịch NMT. Trên dự án dành cho Kobo, mở quota của Cloud Translation API trong Google Cloud Console và đặt **Characters sent to general model per project per day** ở mức **15.000** hoặc giữ mức thấp hơn nếu dự án đã đặt. Với tháng 31 ngày, mức này tương đương tối đa 465.000 ký tự từ dự án đó. Khi có dịch vụ Cloud Translation khác dùng chung khoản tín dụng, tính cả phần sử dụng đó. [Bảng giá Google Cloud](https://cloud.google.com/translate/pricing) · [Mở quota của Cloud Translation API](https://console.cloud.google.com/apis/api/translate.googleapis.com/quotas)
+
+Quota được áp dụng ở Google Cloud và có thể mất đến 24 giờ để có hiệu lực. Khi chạm giới hạn theo ngày, popup báo đã hết quota và vẫn cho đóng bằng **Close**. Quota ngày đặt lại lúc nửa đêm theo giờ Pacific. [Hạn mức Cloud Translation](https://docs.cloud.google.com/translate/quotas)
 
 ## Cấu hình thiết bị
 

@@ -16,7 +16,7 @@ public:
     explicit GoogleTranslator(const Settings::Google& settings) : settings_(settings) {}
 
     Translation translate(const std::string& source, const std::atomic_bool& cancelled) const;
-    static Translation decodeResponse(std::string_view response);
+    static Translation decodeResponse(std::string_view response, long httpStatus = 200);
 
 private:
     const Settings::Google& settings_;

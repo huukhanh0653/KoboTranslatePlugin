@@ -16,6 +16,17 @@ constexpr size_t maximumResponseBytes = 1024 * 1024;
 
 using JsonObject = std::unique_ptr<json_object, decltype(&json_object_put)>;
 
+JsonObject parseJson(std::string_view response) {
+    if (response.empty() || response.size() > maximumResponseBytes) return {nullptr, json_object_put};
+    const std::unique_ptr<json_tokener, decltype(&json_tokener_free)> parser(json_tokener_new(), json_tokener_free);
+    if (!parser) throw std::bad_alloc();
+    json_tokener_set_flags(parser.get(), JSON_TOKENER_STRICT | JSON_TOKENER_VALIDATE_UTF8);
+    JsonObject root(json_tokener_parse_ex(parser.get(), response.data(), static_cast<int>(response.size())),
+                    json_object_put);
+    if (json_tokener_get_error(parser.get()) != json_tokener_success) root.reset();
+    return root;
+}
+
 void addString(json_object* parent, const char* key, const std::string& value) {
     auto* item = json_object_new_string_len(value.data(), static_cast<int>(value.size()));
     if (!item || json_object_object_add(parent, key, item) != 0) {
@@ -28,6 +39,32 @@ std::string readString(json_object* parent, const char* key) {
     json_object* value = nullptr;
     if (!json_object_object_get_ex(parent, key, &value) || !json_object_is_type(value, json_type_string)) return {};
     return {json_object_get_string(value), static_cast<size_t>(json_object_get_string_len(value))};
+}
+
+std::string googleErrorMessage(long status, json_object* root) {
+    if (status == 403 || status == 429) {
+        json_object* error = nullptr;
+        json_object_object_get_ex(root, "error", &error);
+        const auto message = readString(error, "message");
+        bool dailyLimit = message.find("Daily Limit Exceeded") != std::string::npos;
+        bool rateLimit = message.find("Rate Limit Exceeded") != std::string::npos;
+        bool quota = status == 429 || readString(error, "status") == "RESOURCE_EXHAUSTED";
+
+        json_object* errors = nullptr;
+        if (json_object_object_get_ex(error, "errors", &errors) && json_object_is_type(errors, json_type_array)) {
+            for (size_t index = 0; index < json_object_array_length(errors); ++index) {
+                const auto reason = readString(json_object_array_get_idx(errors, index), "reason");
+                dailyLimit = dailyLimit || reason == "dailyLimitExceeded";
+                rateLimit = rateLimit || reason == "userRateLimitExceeded" || reason == "rateLimitExceeded";
+                quota = quota || reason == "quotaExceeded";
+            }
+        }
+        if (dailyLimit) return "Daily Google Translate quota reached. It resets at midnight Pacific Time.";
+        if (rateLimit) return "Google Translate rate limit reached. Try again in a minute.";
+        if (quota) return "Google Translate quota exceeded.";
+    }
+    if (status == 401 || status == 403) return "Google rejected the API key or project access.";
+    return "Google Translate returned HTTP " + std::to_string(status);
 }
 
 size_t appendResponse(char* data, size_t size, size_t count, void* context) noexcept {
@@ -57,19 +94,14 @@ public:
 
 }  // namespace
 
-Translation GoogleTranslator::decodeResponse(std::string_view response) {
-    if (response.empty() || response.size() > maximumResponseBytes) {
-        throw std::runtime_error("Invalid response length from Google Translate");
+Translation GoogleTranslator::decodeResponse(std::string_view response, long httpStatus) {
+    const auto root = parseJson(response);
+    if (httpStatus != 200) {
+        throw std::runtime_error(googleErrorMessage(httpStatus, root.get()));
     }
-    const std::unique_ptr<json_tokener, decltype(&json_tokener_free)> parser(json_tokener_new(), json_tokener_free);
-    if (!parser) throw std::bad_alloc();
-    json_tokener_set_flags(parser.get(), JSON_TOKENER_STRICT | JSON_TOKENER_VALIDATE_UTF8);
-    const JsonObject root(json_tokener_parse_ex(parser.get(), response.data(), static_cast<int>(response.size())),
-                          json_object_put);
     json_object* data = nullptr;
     json_object* translations = nullptr;
-    if (!root || json_tokener_get_error(parser.get()) != json_tokener_success ||
-        !json_object_object_get_ex(root.get(), "data", &data) ||
+    if (!json_object_object_get_ex(root.get(), "data", &data) ||
         !json_object_object_get_ex(data, "translations", &translations) ||
         !json_object_is_type(translations, json_type_array) ||
         json_object_array_length(translations) != 1) {
@@ -137,11 +169,7 @@ Translation GoogleTranslator::translate(const std::string& source, const std::at
     }
     long status = 0;
     curl_easy_getinfo(request.get(), CURLINFO_RESPONSE_CODE, &status);
-    if (status == 401 || status == 403) throw std::runtime_error("Google rejected the API key or project access.");
-    if (status == 429) throw std::runtime_error("Google Translate quota exceeded.");
-    if (status != 200) throw std::runtime_error("Google Translate returned HTTP " + std::to_string(status));
-
-    auto translation = decodeResponse(response);
+    auto translation = decodeResponse(response, status);
     if (translation.sourceLanguage.empty() && settings_.sourceLanguage != "auto") {
         translation.sourceLanguage = settings_.sourceLanguage;
     }
