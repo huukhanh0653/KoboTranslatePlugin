@@ -1,0 +1,54 @@
+# =================================
+# KOBO LIBRA COLOUR
+# CUSTOM NICKEL MENU
+# =================================
+
+# ==========================================
+# MENU CHÍNH (Màn hình Home)
+# ==========================================
+
+# 1. Bật / Tắt Dark Mode
+menu_item :main :Dark Mode :nickel_setting :toggle :dark_mode
+
+# 2. Bật / Tắt Wi-Fi và tự động kết nối
+menu_item :main :Bật/Tắt Wi-Fi :nickel_wifi :toggle
+menu_item :main :Kết nối Wi-Fi nhanh :nickel_wifi :autoconnect
+
+# 3. Lối tắt mở Sách & Thư viện
+menu_item :main :Tất cả sách :nickel_open :library :all
+menu_item :main :Google Drive :nickel_open :library :godrive
+menu_item :main :Bộ sưu tập (Shelves) :nickel_open :library :shelves
+menu_item :main :Thống kê đọc sách :nickel_open :reading_life :stats
+
+# 4. Mạng (Network)
+menu_item :main :Địa chỉ IPv4 :cmd_output :500 :ip -4 addr show
+
+# 5. Tiện ích hệ thống
+menu_item :main :Epub to Kepub :cmd_spawn :quiet :/bin/sh -c "mkdir -p /mnt/onboard/Books && chmod +x /mnt/onboard/.adds/kepubify/kepubify && /mnt/onboard/.adds/kepubify/kepubify -i -o /mnt/onboard/Books /mnt/onboard/.adds/downloads/*.epub && rm -f /mnt/onboard/.adds/downloads/*.epub"
+  chain_success :nickel_misc :rescan_books
+  chain_success :dbg_toast :Đã chuyển đổi và cập nhật sách!
+menu_item :main :Quét lại sách mới :nickel_misc :rescan_books
+menu_item :main :Khởi động lại (Reboot) :power :reboot
+menu_item :main :Tắt máy (Shutdown) :power :shutdown
+
+# ==========================================
+# MENU KHI ĐANG ĐỌC SÁCH (Reader)
+# ==========================================
+
+# Đổi nhanh Dark Mode ngay trong trang sách
+menu_item :reader :Dark Mode :nickel_setting :toggle :dark_mode
+
+# Bật Wi-Fi nhanh khi đang đọc (để tra từ điển / Wikipedia)
+menu_item :reader :Bật Wi-Fi & Thông báo :nickel_setting :enable :force_wifi
+  chain_success :nickel_wifi :autoconnect
+  chain_success :dbg_toast :Đã kích hoạt Wi-Fi!
+
+# Mở nhanh danh sách sách hoặc về màn hình chính
+menu_item :reader :Tất cả sách :nickel_open :library :all
+menu_item :reader :Về màn hình chính :nickel_misc :home
+
+# ==========================================
+# MENU KHI CHỌN VĂN BẢN (Selection)
+# ==========================================
+menu_item :selection :Dịch sang tiếng Việt :cmd_spawn :quiet :/mnt/onboard/.adds/translate/google-translate auto vi '{1||$}'
+menu_item :selection :Dịch tùy chọn :cmd_spawn :quiet :/mnt/onboard/.adds/translate/language-selector '{1||$}'
