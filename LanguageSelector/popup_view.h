@@ -79,6 +79,11 @@ public:
 
     bool handle(const Gesture& gesture, SelectorAction& action) {
         action = SelectorAction::None;
+        if (!gesture.moved &&
+            !layout_.popup.contains(gesture.end_x, gesture.end_y)) {
+            action = SelectorAction::Close;
+            return true;
+        }
         if (mode_ == Mode::Main) return handle_main(gesture, action);
         return handle_picker(gesture);
     }

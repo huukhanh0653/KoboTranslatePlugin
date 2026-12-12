@@ -59,6 +59,11 @@ public:
     }
 
     bool handle(const Gesture& gesture, bool& close_requested) {
+        if (!gesture.moved &&
+            !layout_.popup.contains(gesture.end_x, gesture.end_y)) {
+            close_requested = true;
+            return true;
+        }
         if (point_in_rect(gesture.start_x, gesture.start_y, layout_.close_button) &&
             point_in_rect(gesture.end_x, gesture.end_y, layout_.close_button, 8)) {
             close_requested = true;

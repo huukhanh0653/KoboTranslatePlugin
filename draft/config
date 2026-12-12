@@ -16,7 +16,6 @@ menu_item :main :Kết nối Wi-Fi nhanh :nickel_wifi :autoconnect
 
 # 3. Lối tắt mở Sách & Thư viện
 menu_item :main :Tất cả sách :nickel_open :library :all
-menu_item :main :Google Drive :nickel_open :library :godrive
 menu_item :main :Bộ sưu tập (Shelves) :nickel_open :library :shelves
 menu_item :main :Thống kê đọc sách :nickel_open :reading_life :stats
 
@@ -24,7 +23,7 @@ menu_item :main :Thống kê đọc sách :nickel_open :reading_life :stats
 menu_item :main :Địa chỉ IPv4 :cmd_output :500 :ip -4 addr show
 
 # 5. Tiện ích hệ thống
-menu_item :main :Epub to Kepub :cmd_spawn :quiet :/bin/sh -c "mkdir -p /mnt/onboard/Books && chmod +x /mnt/onboard/.adds/kepubify/kepubify && /mnt/onboard/.adds/kepubify/kepubify -i -o /mnt/onboard/Books /mnt/onboard/.adds/downloads/*.epub && rm -f /mnt/onboard/.adds/downloads/*.epub"
+menu_item :main :Epub to Kepub :cmd_spawn :quiet :/bin/sh /mnt/onboard/.adds/kepubify/epub2kepub.sh
   chain_success :nickel_misc :rescan_books
   chain_success :dbg_toast :Đã chuyển đổi và cập nhật sách!
 menu_item :main :Quét lại sách mới :nickel_misc :rescan_books

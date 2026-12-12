@@ -2,13 +2,16 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <linux/input.h>
 #include <poll.h>
 #include <sys/ioctl.h>
+#include <time.h>
 #include <unistd.h>
+#include <vector>
 
 extern "C" {
 #include "fbink.h"
@@ -25,6 +28,17 @@ struct Gesture {
     int end_y = -1;
     int delta_y = 0;
     bool moved = false;
+};
+
+enum class InputResult {
+    Gesture,
+    SleepRequested,
+    Error
+};
+
+struct PowerInputDevice {
+    int fd;
+    INPUT_DEVICE_TYPE_T type;
 };
 
 class TouchInput {
@@ -61,39 +75,133 @@ public:
         state_ = state;
         has_x_ = get_axis(ABS_MT_POSITION_X, ABS_X, x_info_);
         has_y_ = get_axis(ABS_MT_POSITION_Y, ABS_Y, y_info_);
+        if (!open_sleep_devices()) {
+            std::fprintf(stderr, "Unable to monitor the power button or sleep cover\n");
+            close_device();
+            return false;
+        }
         return true;
     }
 
-    bool next_gesture(Gesture& gesture) {
-        pollfd descriptor {fd_, POLLIN, 0};
-        int ready;
-        do {
-            ready = poll(&descriptor, 1, -1);
-        } while (ready < 0 && errno == EINTR);
-        if (ready <= 0 || (descriptor.revents & (POLLERR | POLLHUP | POLLNVAL))) {
-            return false;
+    InputResult next_gesture(Gesture& gesture) {
+        std::vector<pollfd> descriptors;
+        descriptors.reserve(power_devices_.size() + 1);
+        descriptors.push_back({fd_, POLLIN, 0});
+        for (const PowerInputDevice& device : power_devices_) {
+            descriptors.push_back({device.fd, POLLIN, 0});
         }
 
-        input_event event {};
-        while (true) {
-            const ssize_t bytes = read(fd_, &event, sizeof(event));
-            if (bytes == static_cast<ssize_t>(sizeof(event))) {
-                if (consume(event, gesture)) return true;
-                continue;
-            }
-            if (bytes < 0 && errno == EINTR) continue;
-            if (bytes < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) break;
-            if (bytes == 0) break;
-            if (bytes < 0) {
-                std::fprintf(stderr, "Touchscreen read failed: %s\n", std::strerror(errno));
-                return false;
-            }
-            break;
+        timespec previous_boottime {};
+        timespec previous_monotonic {};
+        if (!read_clocks(previous_boottime, previous_monotonic)) {
+            std::fprintf(stderr, "Unable to read system clocks for sleep detection\n");
+            return InputResult::Error;
         }
-        return true;
+
+        while (true) {
+            int ready;
+            do {
+                ready = poll(descriptors.data(), descriptors.size(), 500);
+            } while (ready < 0 && errno == EINTR);
+            if (ready < 0) return InputResult::Error;
+
+            timespec current_boottime {};
+            timespec current_monotonic {};
+            if (!read_clocks(current_boottime, current_monotonic)) {
+                std::fprintf(stderr, "Unable to read system clocks for sleep detection\n");
+                return InputResult::Error;
+            }
+            const int64_t sleep_gap =
+                elapsed_ns(previous_boottime, current_boottime) -
+                elapsed_ns(previous_monotonic, current_monotonic);
+            previous_boottime = current_boottime;
+            previous_monotonic = current_monotonic;
+            if (sleep_gap > 1000000000LL) return InputResult::SleepRequested;
+            if (ready == 0) continue;
+
+            for (size_t i = 1; i < descriptors.size(); ++i) {
+                if (descriptors[i].revents & (POLLERR | POLLHUP | POLLNVAL)) {
+                    std::fprintf(stderr, "Power/sleep input stopped unexpectedly\n");
+                    return InputResult::Error;
+                }
+                if (!(descriptors[i].revents & POLLIN)) continue;
+
+                input_event event {};
+                while (true) {
+                    const ssize_t bytes = read(descriptors[i].fd, &event, sizeof(event));
+                    if (bytes == static_cast<ssize_t>(sizeof(event))) {
+                        if (event.type == EV_KEY && event.value > 0 &&
+                            ((power_devices_[i - 1].type & INPUT_POWER_BUTTON) ||
+                             event.code == KEY_POWER || event.code == KEY_SLEEP ||
+                             event.code == KEY_SUSPEND || event.code == KEY_H)) {
+                            return InputResult::SleepRequested;
+                        }
+                        continue;
+                    }
+                    if (bytes < 0 && errno == EINTR) continue;
+                    if (bytes < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) break;
+                    if (bytes < 0) {
+                        std::fprintf(stderr, "Power/sleep input read failed: %s\n",
+                                     std::strerror(errno));
+                        return InputResult::Error;
+                    }
+                    break;
+                }
+            }
+
+            if (descriptors[0].revents & (POLLERR | POLLHUP | POLLNVAL)) {
+                return InputResult::Error;
+            }
+            if (!(descriptors[0].revents & POLLIN)) continue;
+
+            input_event event {};
+            while (true) {
+                const ssize_t bytes = read(fd_, &event, sizeof(event));
+                if (bytes == static_cast<ssize_t>(sizeof(event))) {
+                    if (consume(event, gesture)) return InputResult::Gesture;
+                    continue;
+                }
+                if (bytes < 0 && errno == EINTR) continue;
+                if (bytes < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) break;
+                if (bytes < 0) {
+                    std::fprintf(stderr, "Touchscreen read failed: %s\n",
+                                 std::strerror(errno));
+                    return InputResult::Error;
+                }
+                break;
+            }
+        }
     }
 
 private:
+    static bool read_clocks(timespec& boottime, timespec& monotonic) {
+        return clock_gettime(CLOCK_BOOTTIME, &boottime) == 0 &&
+               clock_gettime(CLOCK_MONOTONIC, &monotonic) == 0;
+    }
+
+    static int64_t elapsed_ns(const timespec& start, const timespec& end) {
+        return static_cast<int64_t>(end.tv_sec - start.tv_sec) * 1000000000LL +
+               end.tv_nsec - start.tv_nsec;
+    }
+
+    bool open_sleep_devices() {
+        size_t count = 0;
+        FBInkInputDevice* devices =
+            fbink_input_scan(INPUT_POWER_BUTTON | INPUT_SLEEP_COVER | INPUT_KEY, 0,
+                             NO_RECAP, &count);
+        if (!devices) return false;
+
+        for (size_t i = 0; i < count; ++i) {
+            if (devices[i].matched && devices[i].fd >= 0) {
+                power_devices_.push_back({devices[i].fd, devices[i].type});
+                devices[i].fd = -1;
+            }
+            if (devices[i].fd >= 0) close(devices[i].fd);
+        }
+        std::free(devices);
+        return !power_devices_.empty();
+    }
+
     static bool get_axis(int fd, unsigned int mt_code, unsigned int code,
                          input_absinfo& info) {
         if (ioctl(fd, EVIOCGABS(mt_code), &info) == 0 &&
@@ -210,6 +318,10 @@ private:
     }
 
     void close_device() {
+        for (const PowerInputDevice& device : power_devices_) {
+            close(device.fd);
+        }
+        power_devices_.clear();
         if (fd_ >= 0) {
             ioctl(fd_, EVIOCGRAB, 0);
             close(fd_);
@@ -218,6 +330,7 @@ private:
     }
 
     int fd_ = -1;
+    std::vector<PowerInputDevice> power_devices_;
     FBInkState state_ {};
     input_absinfo x_info_ {};
     input_absinfo y_info_ {};

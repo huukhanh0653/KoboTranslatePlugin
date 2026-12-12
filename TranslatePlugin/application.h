@@ -102,7 +102,7 @@ namespace translate_plugin
             if (!touch.open_device(state))
             {
                 std::fprintf(stderr,
-                             "Could not exclusively acquire the touchscreen; popup cannot remain modal\n");
+                             "Could not acquire touchscreen or monitor sleep controls; popup cannot remain modal\n");
                 if (font_manager.uses_open_type())
                     fbink_free_ot_fonts_v2(&ot_config);
                 fbink_close(framebuffer);
@@ -140,10 +140,16 @@ namespace translate_plugin
                 while (!close_requested)
                 {
                     Gesture gesture;
-                    if (!touch.next_gesture(gesture))
+                    const InputResult input_result = touch.next_gesture(gesture);
+                    if (input_result == InputResult::Error)
                     {
-                        std::fprintf(stderr, "Touchscreen input stopped unexpectedly\n");
+                        std::fprintf(stderr, "Touch/power input monitoring stopped unexpectedly\n");
                         success = false;
+                        break;
+                    }
+                    if (input_result == InputResult::SleepRequested)
+                    {
+                        close_requested = true;
                         break;
                     }
                     if (!popup.handle(gesture, close_requested))

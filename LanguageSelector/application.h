@@ -92,7 +92,7 @@ private:
         TouchInput touch;
         if (!touch.open_device(state)) {
             std::fprintf(stderr,
-                         "Could not exclusively acquire the touchscreen\n");
+                         "Could not acquire touchscreen or monitor sleep controls\n");
             if (font_manager.uses_open_type()) {
                 fbink_free_ot_fonts_v2(&ot_config);
             }
@@ -106,9 +106,14 @@ private:
         bool finished = !success;
         while (success && !finished) {
             Gesture gesture;
-            if (!touch.next_gesture(gesture)) {
-                std::fprintf(stderr, "Touchscreen input stopped unexpectedly\n");
+            const InputResult input_result = touch.next_gesture(gesture);
+            if (input_result == InputResult::Error) {
+                std::fprintf(stderr, "Touch/power input monitoring stopped unexpectedly\n");
                 success = false;
+                break;
+            }
+            if (input_result == InputResult::SleepRequested) {
+                finished = true;
                 break;
             }
 

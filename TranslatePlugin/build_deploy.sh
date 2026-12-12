@@ -13,13 +13,13 @@ arm-linux-musleabihf-g++ \
     -std=c++17 \
     -O2 \
     -static \
-    TranslatePlugin/main.cpp \
-    -I"$SCRIPT_DIR/FBInk" \
-    "$SCRIPT_DIR/FBInk/Release/libfbink.a" \
+    "$SCRIPT_DIR/main.cpp" \
+    -I"$SCRIPT_DIR/../FBInk" \
+     "$SCRIPT_DIR/../FBInk/Release/libfbink.a" \
     -lm \
     -lpthread \
-    -o "$SCRIPT_DIR/popup_scroll"
+    -o "$SCRIPT_DIR/google-translate"
 
 SSHPASS='0653' sshpass -e scp -P 2222 \
-    "$SCRIPT_DIR/popup_scroll" \
+    "$SCRIPT_DIR/google-translate" \
     root@192.168.1.161:/mnt/onboard/.adds/translate/google-translate
